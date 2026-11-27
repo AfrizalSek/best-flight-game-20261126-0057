@@ -9,8 +9,9 @@ import {
   HORIZON_Y,
   PALETTE,
   FONT,
+  VALLEY_HALF_WIDTH,
 } from './config.js';
-import { groundKind, ridgeHeight, terrainHeight } from './terrain.js';
+import { groundKind, hillHeight, ridgeHeight, riverCentre, roadCentre, terrainHeight, GROUND_CELL } from './terrain.js';
 
 const W = FIELD.width;
 const H = FIELD.height;
@@ -43,6 +44,33 @@ function hexToRgb(hex) {
   ];
 }
 
+/** Precomputed RGB for each ground colour, so the ground loop never parses. */
+const GROUND_RGB = {};
+for (const [key, hex] of Object.entries(GROUND_COLORS)) {
+  GROUND_RGB[key] = hexToRgb(hex);
+}
+const SAND_RGB = [201, 180, 137];
+const ROOF_RGB = [146, 96, 70];
+const LINE_RGB = [216, 216, 208];
+
+/** Cheap 0..1 hash noise for ground texture, decorrelated from groundKind. */
+function noise2(d, x) {
+  const n = Math.sin(d * 0.127 + x * 0.311) * 43758.5453;
+  return n - Math.floor(n);
+}
+
+function blendRgb(a, b, t) {
+  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+}
+
+/** Apply a brightness shade, then fog toward the horizon colour. */
+function finalize(rgb, shade, fogF, hr, hg, hb) {
+  const r = Math.max(0, Math.min(255, rgb[0] * shade));
+  const g = Math.max(0, Math.min(255, rgb[1] * shade));
+  const b = Math.max(0, Math.min(255, rgb[2] * shade));
+  return `rgb(${Math.round(r + (hr - r) * fogF)},${Math.round(g + (hg - g) * fogF)},${Math.round(b + (hb - b) * fogF)})`;
+}
+
 function fogged(hex, z) {
   const f = Math.min(0.85, z / 4200);
   if (f <= 0) return hex;
@@ -61,21 +89,52 @@ export function renderGround(plane, mission) {
   groundPainted = true;
   const ctx = groundCtx;
   const clearance = Math.max(6, plane.altitude - terrainHeight(plane.distance, plane.lateral, mission));
+  const [hr, hg, hb] = hexToRgb(PALETTE.skyHorizon);
   ctx.clearRect(0, 0, GB.width, GB.height);
   for (let row = HORIZON_B + 1; row < GB.height; row += 1) {
     const below = row - HORIZON_B;
     const z = Math.max(8, Math.min(8000, (FOCAL_B * clearance) / below));
     const d = plane.distance + z;
     const metresPerPixel = z / FOCAL_B;
-    for (let col = 0; col < GB.width; col += 6) {
-      const x = plane.lateral + (col + 3 - GB.width / 2) * metresPerPixel;
-      let kind = groundKind(d, x, mission);
-      let color = GROUND_COLORS[kind] || GROUND_COLORS.field0;
-      if (kind === 'runway' && Math.abs(x) < 2 && Math.floor(d / 46) % 2 === 0) {
-        color = GROUND_COLORS.runwayLine;
+    const fogF = Math.min(0.85, z / 4200);
+    // Sun-side hill shading for this row: ground rising toward the viewer
+    // catches the light, ground falling away drops into shade.
+    const slope = (hillHeight(d + 60) - hillHeight(d)) / 60;
+    const hillShade = 1 + Math.max(-0.22, Math.min(0.22, slope * 2.2));
+    const riverX = riverCentre(d);
+    const roadX = roadCentre(d);
+    let prevCellX = null;
+    for (let col = 0; col < GB.width; col += 4) {
+      const x = plane.lateral + (col + 2 - GB.width / 2) * metresPerPixel;
+      const kind = groundKind(d, x, mission);
+      let rgb = GROUND_RGB[kind] || GROUND_RGB.field0;
+      let shade = hillShade;
+      // Fine-grained texture so no field is one flat colour.
+      const n = noise2(d, x);
+      shade *= 0.9 + n * 0.2;
+      // Valley walls fall into shadow as they rise.
+      const over = Math.abs(x) - VALLEY_HALF_WIDTH;
+      if (over > 0) shade *= 1 - Math.min(0.3, over / 600);
+      // Field boundaries: a darker seam where the patch changes.
+      const cellX = Math.floor(x / GROUND_CELL);
+      if (prevCellX !== null && cellX !== prevCellX && kind.startsWith('field')) shade *= 0.78;
+      prevCellX = cellX;
+      // Sandy bank just outside the water.
+      const riverDist = Math.abs(x - riverX);
+      if (kind !== 'river' && riverDist < 34) {
+        rgb = blendRgb(rgb, SAND_RGB, ((34 - riverDist) / 8) * 0.55);
       }
-      ctx.fillStyle = fogged(color, z);
-      ctx.fillRect(col, row, 6, 1);
+      // Tree dots in the forest, rooftops in the town.
+      if (kind === 'forest' && n < 0.15) shade *= 0.5;
+      if (kind === 'town' && n > 0.85) rgb = blendRgb(rgb, ROOF_RGB, 0.7);
+      // Runway centreline dashes and the road's dashed centre line.
+      if (kind === 'runway' && Math.abs(x) < 2 && Math.floor(d / 46) % 2 === 0) {
+        rgb = GROUND_RGB.runwayLine;
+      } else if (kind === 'road' && Math.abs(x - roadX) < 1.2 && Math.floor(d / 14) % 2 === 0) {
+        rgb = LINE_RGB;
+      }
+      ctx.fillStyle = finalize(rgb, shade, fogF, hr, hg, hb);
+      ctx.fillRect(col, row, 4, 1);
     }
   }
 }

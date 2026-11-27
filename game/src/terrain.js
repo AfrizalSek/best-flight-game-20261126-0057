@@ -6,6 +6,9 @@
 
 import { VALLEY_HALF_WIDTH } from './config.js';
 
+/** Size of one ground patch (field / forest / town cell), metres. */
+export const GROUND_CELL = 160;
+
 /** Rolling hill height of the valley floor at distance d, metres. */
 export function hillHeight(d) {
   return (
@@ -71,8 +74,8 @@ export function groundKind(d, x, mission) {
   }
   if (Math.abs(x - riverCentre(d)) < 26) return 'river';
   if (Math.abs(x - roadCentre(d)) < 7) return 'road';
-  const cellD = Math.floor(d / 260);
-  const cellX = Math.floor(x / 260);
+  const cellD = Math.floor(d / GROUND_CELL);
+  const cellX = Math.floor(x / GROUND_CELL);
   const h = hashCell(cellD * 7.13, cellX * 3.71);
   if (h < 0.1) return 'town';
   if (h < 0.26) return 'forest';

@@ -47,13 +47,30 @@ export function stepAircraft(plane, control, mission, dt = STEP) {
 
   // Bank rolls the plane; the heading follows the bank at the coordinated
   // turn rate (g * tan(bank) / speed), so a steep bank at low speed turns
-  // fastest and the nose never whips around.
+  // fastest and the nose never whips around. The roll builds at a
+  // deliberate pace — a heavy jet, not a twitchy drone — so the pilot
+  // plans the turn early. But the moment the stick is released, or the
+  // pilot reverses the turn, the jet snaps through level fast: no
+  // drifting on after the turn ("mbandang"), and counter-steering is
+  // never a slow grind across the whole bank range.
   const targetRoll = control.roll * PLANE.maxBank;
-  plane.roll += (targetRoll - plane.roll) * dt * 3.2;
+  const towardZero =
+    targetRoll === 0 ||
+    (plane.roll !== 0 && Math.sign(targetRoll) !== Math.sign(plane.roll)) ||
+    Math.abs(targetRoll) < Math.abs(plane.roll);
+  const rollRate = towardZero ? 8.0 : 6.0;
+  plane.roll += (targetRoll - plane.roll) * dt * rollRate;
   const turnRate =
     (9.81 * Math.tan((plane.roll * Math.PI) / 180) / Math.max(30, plane.speed)) *
     (180 / Math.PI);
   plane.heading += turnRate * dt;
+  // Mbandang, part 2: levelling the wings alone does not stop the drift —
+  // the heading stays stuck at the turned value, so the jet keeps sliding
+  // sideways down the valley. Once the wings are level and the stick is
+  // free, the jet weathervanes back to the centreline instead.
+  if (control.roll === 0 && Math.abs(plane.roll) < 8) {
+    plane.heading += (0 - plane.heading) * dt * 3.0;
+  }
   plane.lateral += Math.sin((plane.heading * Math.PI) / 180) * plane.speed * dt;
   plane.lateral = Math.max(-460, Math.min(460, plane.lateral));
 
@@ -140,7 +157,7 @@ export function autopilot(plane, nextTarget, mission, lookAhead = 1) {
   let headingError = wantHeading - plane.heading;
   while (headingError > 180) headingError -= 360;
   while (headingError < -180) headingError += 360;
-  control.roll = Math.max(-1, Math.min(1, headingError / 14)) * lookAhead;
+  control.roll = Math.max(-1, Math.min(1, headingError / 7)) * lookAhead;
   const wantAlt = clearedAltitude(plane, nextTarget, mission);
   const altError = wantAlt - plane.altitude;
   control.pitch = Math.max(-1, Math.min(1, altError / 30)) * lookAhead;

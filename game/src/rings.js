@@ -5,16 +5,25 @@ import { makeRandom, range } from './random.js';
 import { terrainHeight } from './terrain.js';
 import { RING } from './config.js';
 
-/** Build the ring and storm layout for a mission from a seed. */
+/** Build the ring and storm layout for a mission from a seed.
+ * Rev 6 (Ahmad, 27 Nov 00:43 WIB): consecutive rings may move sideways at
+ * most ~40% of the arena width (arena 2 x 320 m = 640 m, so 256 m), and the
+ * rings sit farther apart, so 10/10 rings are reachable at full speed
+ * measured by lateral transfer time ring-to-ring, not bank angle. */
 export function buildCourse(mission, seed) {
   const random = makeRandom(seed);
   const rings = [];
   const spacing = (mission.length - 800) / mission.rings;
+  const MAX_LATERAL_STEP = 256;
+  let prevX = 0;
   for (let i = 0; i < mission.rings; i += 1) {
     const d = 500 + spacing * i + range(random, -60, 60);
+    const rawX = range(random, -190, 190);
+    const x = Math.max(prevX - MAX_LATERAL_STEP, Math.min(prevX + MAX_LATERAL_STEP, rawX));
+    prevX = x;
     rings.push({
       d,
-      x: range(random, -190, 190),
+      x,
       alt: range(random, mission.ringAltMin, mission.ringAltMax),
       got: false,
       passed: false,

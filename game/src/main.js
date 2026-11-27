@@ -5,7 +5,7 @@
 import { BEST_KEY, FIELD, MISSIONS, STEP } from './config.js';
 import { makeRandom, range } from './random.js';
 import { autopilot, collectRing, createAircraft, hitStorm, stepAircraft } from './aircraft.js';
-import { autopilotTarget, buildCourse, checkCourse, nextRing, ringsLeft } from './rings.js';
+import { autopilotTarget, buildCourse, checkCourse, nextRing } from './rings.js';
 import { playCrash, playLand, playRing, playWarning, toggleMute, unlockAudio, updateEngine } from './audio.js';
 import { createInput, readControl, takeClicks } from './input.js';
 import { drawHud } from './hud.js';
@@ -213,9 +213,18 @@ function step(dt) {
     crashFlight();
     return;
   }
-  // Sorties 1 and 2 end when every ring is threaded.
-  if (!game.mission.runwayAt && ringsLeft(game.course) === 0) {
-    finishMission('rings');
+  // Sorties 1 and 2 are decided the moment the last ring is resolved:
+  // every ring threaded is a pass, any missed ring fails on the spot
+  // instead of flying on to the end of the course.
+  if (!game.mission.runwayAt && game.course.rings.every((ring) => ring.got || ring.passed)) {
+    if (game.plane.ringsGot === game.mission.rings) {
+      finishMission('rings');
+    } else {
+      const missed = game.course.rings.filter((ring) => ring.passed).length;
+      plane.crashed = true;
+      plane.crashReason = `Missed ${missed} ring${missed > 1 ? 's' : ''} — sortie failed`;
+      crashFlight();
+    }
     return;
   }
   // Flying past the end of the course without the rings fails the sortie;

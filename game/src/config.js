@@ -19,7 +19,7 @@ export const FOCAL = 420;
 export const VALLEY_HALF_WIDTH = 320;
 
 /** Ground rendered to this small buffer, then scaled up: cheap and soft. */
-export const GROUND_BUFFER = { width: 480, height: 270 };
+export const GROUND_BUFFER = { width: 640, height: 360 };
 
 export const PLANE = {
   /** Cruise speed the throttle aims for, m/s. */
@@ -28,8 +28,8 @@ export const PLANE = {
   /** Climb and sink rates at full pitch, m/s. */
   climbRate: 26,
   sinkRate: 30,
-  /** Bank angle at full roll, degrees; heading follows the bank. */
-  maxBank: 52,
+  /** Bank angle at full roll, degrees; heading follows the bank. Rev 7: 52 -> 60, sharper turns (Ahmad: turn not sharp enough, 9/10). */
+  maxBank: 60,
   /** Lateral speed at full bank, m/s. */
   lateralSpeed: 95,
   /** Fuel burnt per second at full throttle, percent. */
@@ -54,7 +54,7 @@ export const MISSIONS = [
     name: 'SORTIE 1 — RING RUN',
     brief: 'Fly the valley and thread all 10 golden rings.',
     rings: 10,
-    length: 6000,
+    length: 8800,
     baseSpeed: 62,
     storms: 2,
     ringAltMin: 110,

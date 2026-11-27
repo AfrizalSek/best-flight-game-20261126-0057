@@ -6,7 +6,7 @@
 
 import { MISSIONS, STEP } from './config.js';
 import { autopilot, collectRing, createAircraft, hitStorm, stepAircraft } from './aircraft.js';
-import { autopilotTarget, buildCourse, checkCourse, nextRing, ringsLeft } from './rings.js';
+import { autopilotTarget, buildCourse, checkCourse, nextRing } from './rings.js';
 
 const START_SECONDS = 5;
 const PLAY_SECONDS = 26;
@@ -31,7 +31,7 @@ function runSim(game, missionIndex, lookAhead, stop) {
     if (hits.storm) hitStorm(plane);
     game.nextRing = nextRing(game.course, plane.distance);
     if (event === 'crash-terrain' || event === 'landed') break;
-    if (!game.mission.runwayAt && ringsLeft(game.course) === 0) break;
+    if (!game.mission.runwayAt && game.course.rings.every((ring) => ring.got || ring.passed)) break;
     if (stop && stop(game)) break;
     if (plane.distance > game.mission.length + 600) {
       plane.crashed = true;
