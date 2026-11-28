@@ -48,13 +48,17 @@ export const RING = {
   points: 100,
 };
 
+/** Rev 8 (Ahmad, 28 Nov 02:19 WIB): ring placement only — lengths +25%
+ * (sortie 1: 8800 -> 10800, spacing 800 -> 1000 m; sortie 2: 7500 -> 9200;
+ * sortie 3: 5200 -> 6300, runwayAt follows length). MAX_LATERAL_STEP stays
+ * 256 in rings.js; no steering/bank number changed. */
 export const MISSIONS = [
   {
     id: 'ring-run',
     name: 'SORTIE 1 — RING RUN',
     brief: 'Fly the valley and thread all 10 golden rings.',
     rings: 10,
-    length: 8800,
+    length: 10800,
     baseSpeed: 62,
     storms: 2,
     ringAltMin: 110,
@@ -65,7 +69,7 @@ export const MISSIONS = [
     name: 'SORTIE 2 — RIVER DASH',
     brief: 'Low and fast along the river. 12 rings, storm cells ahead.',
     rings: 12,
-    length: 7500,
+    length: 9200,
     baseSpeed: 78,
     storms: 6,
     ringAltMin: 70,
@@ -76,12 +80,12 @@ export const MISSIONS = [
     name: 'SORTIE 3 — VALLEY LANDING',
     brief: 'Thread 6 rings, then put Kestrel down on the valley strip.',
     rings: 6,
-    length: 5200,
+    length: 6300,
     baseSpeed: 68,
     storms: 3,
     ringAltMin: 90,
     ringAltMax: 220,
-    runwayAt: 5200,
+    runwayAt: 6300,
   },
 ];
 
